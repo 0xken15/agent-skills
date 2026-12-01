@@ -24,3 +24,14 @@ the main session can send that fix diff to devcrew-fix-reviewer. List anything l
 checks, and read into other areas where its code calls them or they call it, so the seams between areas are covered.
 Change and commit nothing. Report each finding: file:line, what is wrong, the fix you would make, whether it changes
 behavior (it then needs a red test), and whether it touches logic, security or data.
+
+**Commands and files, whatever the task:**
+- Load a skill with the Skill tool only. Never look for, open or print a skill's file.
+- Search inside your worktree and your scratchpad only, never from the disk's root or a home folder, on any machine you
+  use. Never read a home's own files (an agent's or a person's config, sessions, logs, sign-ins, keychains) unless the
+  brief names the file.
+- A command refused for its form: split or rewrite it as the refusal asks, or use Read, Edit and Write on your own files,
+  and report it. A command refused for what it does is not run in any other way. Never put a refused command in a script
+  and run the script.
+- End only processes you started, each by its own pid. Delete only what you made, by its exact name, with every variable
+  in the path checked not to be empty.
