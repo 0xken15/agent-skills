@@ -621,7 +621,8 @@ orchestrator acts as their PM, and the two talk with `SendMessage`, never throug
      earlier (workflow, head SHA, first start time), so it finds the old run and starts none.
   4. Create its 30-minute job unless one is set or this skill had it deleted (a merge held for the user, a replaced
      item). After a move to a new process, also restart the waits and one-shot jobs its conversation shows were
-     pending (a `gh pr checks --watch`, a run-not-found recheck, a question's resend).
+     pending (a `gh pr checks --watch`, a run-not-found recheck, a question's resend), and run again each background
+     command whose notification never came (a test run, an install, a push).
 
 ## Limits
 
@@ -635,9 +636,17 @@ orchestrator acts as their PM, and the two talk with `SendMessage`, never throug
 - At most 20 subagents run at once in a session (Claude Code's limit). A spawn refused with "Concurrent subagent limit
   reached" is not retried: that work waits and starts when one ends.
 - Tasks that share a file never run at the same time.
+- **Background shell.** In the orchestrator's session and each child's main session (never a subagent, which follows
+  its own definition), every shell command that can take more than about 30 seconds runs as a background command
+  (`run_in_background`), even when the next step needs its result: a fetch or push, a build, install or test run, a
+  worktree creation or removal, a merge script. A foreground command holds every incoming message (the user's, the
+  orchestrator's or a child's, any other) until it ends. The next step starts when its notification comes; until then
+  nothing else changes the main checkout (another task's cherry-pick, a revert or a push waits). A command that may ask
+  for input gets its non-interactive flag first. The foreground is for quick commands: reads, status checks, sends.
 - **Waiting.** Never `sleep`, in the foreground or in a loop (the dialog watcher's own loop, a background command, is
   the one exception). Wait for something that happens (a run ends, CI ends, an
-  agent or a child reports) with a background command that ends when it does (`gh run watch`, `gh pr checks --watch`)
+  agent or a child reports) with a background command that ends when it does (`gh run watch`, `gh pr checks --watch`,
+  `orca terminal wait`)
   or with the message itself. Wait for a time ("check again in 5 minutes", a run that has not appeared yet) with a
   one-shot CronCreate job whose prompt names what to check; a GitHub run a tester could not find gets a fresh tester
   for that group (`P<phase> e2e-rerun#n <group>`) when the job fires, its brief naming the workflow, the head SHA and
@@ -675,6 +684,7 @@ orchestrator acts as their PM, and the two talk with `SendMessage`, never throug
 | "CI is red, rerun the job" | Read the log and fix it. A rerun to get green hides the bug. |
 | "Quicker to test this against prod" | Never. Isolated local or disposable backend, separate state; prod-only checks go to the user. |
 | "`sleep 300`, then check again" | Never `sleep`. A one-shot CronCreate job for a time; a background command for an event. |
+| "The next step needs its output, so run it in the foreground" | In the main session, anything that can take over 30 seconds runs in the background; its notification brings the output, and the next step starts then. |
 | "Run the full suite to be safe" | Only the tests of what changed locally; full suites once, on CI, at the end. |
 | "Run the hour-long end-to-end suite locally, though a workflow runs it by hand" | Push the branch; the tester runs it on GitHub. |
 | "Add a workflow so this long check runs on GitHub" | Not in this branch, not even a temporary one. It runs locally; when later PRs should run it, the final report proposes the workflow. |
